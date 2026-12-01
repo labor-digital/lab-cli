@@ -238,6 +238,10 @@ export class DefaultCommands
                     description: 'The name of the boilerplate to use'
                 },
                 {
+                    definition: '-r, --repository <url>',
+                    description: 'The git repository to find boilerplates in (default: projectInit.boilerplateRepository)'
+                },
+                {
                     definition: '-f, --force',
                     description: 'Force initialization even if the directory is not empty',
                     default: false

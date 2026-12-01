@@ -148,4 +148,12 @@ describe('ProjectInitCommand', () => {
         expect(fs.cpSync).toHaveBeenCalled();
         expect(mockGitInstance.initializeRepo).toHaveBeenCalledWith('/mock/cwd/app');
     });
+
+    it('should clone the repository given with --repository instead of the configured one', async () => {
+        mockCmd.opts.mockReturnValue({repository: 'https://github.com/mock/other.git'});
+
+        await command.execute(mockCmd as Command, mockContext as AppContext);
+
+        expect(mockGitInstance.clone).toHaveBeenCalledWith('https://github.com/mock/other.git', '/mock/cwd/.clone');
+    });
 });

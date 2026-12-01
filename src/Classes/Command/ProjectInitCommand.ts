@@ -112,7 +112,7 @@ export class ProjectInitCommand
             })
             // Clone the repository
             .then(() => {
-                const repository = context.config.get('projectInit.boilerplateRepository');
+                const repository = cmd.opts().repository || context.config.get('projectInit.boilerplateRepository');
                 console.log('Cloning the repository: ' + repository);
                 checkoutTarget = path.join(checkoutTarget, '.clone');
                 git.clone(repository, checkoutTarget);

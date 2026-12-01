@@ -187,6 +187,12 @@ Options:
 - `-n, --name <name>`: The name of the project to initialize (e.g. customer-project-app)
 - `-b, --boilerplate <boilerplate>`: The name of the boilerplate to use
 - `-f, --force`: Force initialization even if the directory is not empty (will delete existing files)
+- `-r, --repository <url>`: The git repository to find boilerplates in, instead of the configured "boilerplateRepository"
+
+To try the boilerplates of the new [Docker Base Images v3](https://github.com/labor-digital/docker-base-images-v3) (one per stack: "PHP", "PHP - no mysql", "Node"):
+```
+lab init --repository https://github.com/labor-digital/docker-base-images-v3.git --boilerplate "PHP"
+```
 
 After you have provided an app name the script will clone the configured "boilerplateRepository"
 and search all boilerplates in it. By default the script uses our [Docker Base Image repository](https://github.com/labor-digital/docker-base-images-v2).
