@@ -42,6 +42,14 @@ interface BoilerplateDefinition
 
 export class ProjectInitCommand
 {
+    /**
+     * Named values of --base; any other value is used as a git url or local path
+     */
+    protected static readonly BASES: Record<string, string> = {
+        v2: 'https://github.com/labor-digital/docker-base-images-v2.git',
+        v3: 'https://github.com/labor-digital/docker-base-images-v3.git'
+    };
+    
     public execute(cmd: Command, context: AppContext): Promise<void>
     {
         
@@ -53,7 +61,8 @@ export class ProjectInitCommand
         
         // Prepare values
         let target = context.cwd.replace(/[\\\/]+$/, '');
-        const repository = cmd.opts().repository || context.config.get('projectInit.boilerplateRepository');
+        const base: string | undefined = cmd.opts().base;
+        const repository = base ? (ProjectInitCommand.BASES[base] ?? base) : context.config.get('projectInit.boilerplateRepository');
         // Cloned outside the target directory, so a wrong repository fails before the target is flushed
         const checkoutTarget = fs.mkdtempSync(path.join(os.tmpdir(), 'lab-init-'));
         const removeCheckout = () => fs.rmSync(checkoutTarget, {recursive: true, force: true});

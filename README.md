@@ -187,11 +187,12 @@ Options:
 - `-n, --name <name>`: The name of the project to initialize (e.g. customer-project-app)
 - `-b, --boilerplate <boilerplate>`: The name of the boilerplate to use
 - `-f, --force`: Force initialization even if the directory is not empty (will delete existing files)
-- `-r, --repository <url>`: The git repository to find boilerplates in, instead of the configured "boilerplateRepository"
+- `--base <base>`: Where to find the boilerplates instead of the configured "boilerplateRepository": `v2` ([docker-base-images-v2](https://github.com/labor-digital/docker-base-images-v2), the default),
+  `v3` ([docker-base-images-v3](https://github.com/labor-digital/docker-base-images-v3)), or any git url or local path (e.g. to test boilerplate changes)
 
 To try the boilerplates of the new [Docker Base Images v3](https://github.com/labor-digital/docker-base-images-v3) (one per stack: "PHP", "PHP - no mysql", "Node"):
 ```
-lab init --repository https://github.com/labor-digital/docker-base-images-v3.git --boilerplate "PHP"
+lab init --base v3 --boilerplate "PHP"
 ```
 The v3 boilerplates are available once they are merged to the `master` branch of docker-base-images-v3 (`lab init` clones the default branch).
 The default repository stays v2 until the team has tested and approved v3.

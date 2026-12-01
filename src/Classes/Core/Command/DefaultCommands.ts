@@ -238,8 +238,8 @@ export class DefaultCommands
                     description: 'The name of the boilerplate to use'
                 },
                 {
-                    definition: '-r, --repository <url>',
-                    description: 'The git repository to find boilerplates in (default: projectInit.boilerplateRepository)'
+                    definition: '--base <base>',
+                    description: 'Where to find boilerplates: "v2" or "v3" (docker-base-images-v2/-v3), or a git url or local path (default: projectInit.boilerplateRepository, v2)'
                 },
                 {
                     definition: '-f, --force',

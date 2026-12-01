@@ -151,16 +151,21 @@ describe('ProjectInitCommand', () => {
         expect(mockGitInstance.initializeRepo).toHaveBeenCalledWith('/mock/cwd/app');
     });
 
-    it('should clone the repository given with --repository instead of the configured one', async () => {
-        mockCmd.opts.mockReturnValue({repository: 'https://github.com/mock/other.git'});
+    it.each([
+        ['v2', 'https://github.com/labor-digital/docker-base-images-v2.git'],
+        ['v3', 'https://github.com/labor-digital/docker-base-images-v3.git'],
+        ['https://github.com/mock/other.git', 'https://github.com/mock/other.git'],
+        ['/path/to/local/checkout', '/path/to/local/checkout']
+    ])('should clone the repository for --base %s instead of the configured one', async (base, repository) => {
+        mockCmd.opts.mockReturnValue({base});
 
         await command.execute(mockCmd as Command, mockContext as AppContext);
 
-        expect(mockGitInstance.clone).toHaveBeenCalledWith('https://github.com/mock/other.git', '/tmp/lab-init-x');
+        expect(mockGitInstance.clone).toHaveBeenCalledWith(repository, '/tmp/lab-init-x');
     });
 
     it('should fail without touching the target directory when the clone fails', async () => {
-        mockCmd.opts.mockReturnValue({force: true, repository: 'https://example.invalid/nope.git'});
+        mockCmd.opts.mockReturnValue({force: true, base: 'https://example.invalid/nope.git'});
         (fs.readdirSync as jest.Mock).mockReturnValue(['some-file.txt']);
         mockGitInstance.clone.mockImplementation(() => { throw new Error('exit 128'); });
 
