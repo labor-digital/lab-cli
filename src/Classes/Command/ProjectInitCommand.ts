@@ -23,12 +23,14 @@ import {PlainObject} from '../Core/Utils/ForEachHelper';
 import chalk from 'chalk';
 import {Command} from 'commander';
 import * as fs from 'fs';
+import * as os from 'os';
 import {globSync} from 'glob';
 import inquirer from 'inquirer';
 import * as path from 'path';
 import {Git} from '../Api/Git';
 import {AppContext} from '../Core/AppContext';
 import {Bugfixes} from '../Core/Bugfixes';
+import {UserError} from '../Core/Error/UserError';
 import {ProjectNameInputWizard} from '../Core/Ui/ProjectNameInputWizard';
 
 interface BoilerplateDefinition
@@ -46,18 +48,40 @@ export class ProjectInitCommand
         // Prepare git
         const git = new Git(context);
         if (!git.isInstalled()) {
-            console.log(chalk.redBright('You have to have git installed to run this command!'));
+            return Promise.reject(new UserError('You have to have git installed to run this command!'));
         }
         
         // Prepare values
         let target = context.cwd.replace(/[\\\/]+$/, '');
-        let checkoutTarget = target;
+        const repository = cmd.opts().repository || context.config.get('projectInit.boilerplateRepository');
+        // Cloned outside the target directory, so a wrong repository fails before the target is flushed
+        const checkoutTarget = fs.mkdtempSync(path.join(os.tmpdir(), 'lab-init-'));
+        const removeCheckout = () => fs.rmSync(checkoutTarget, {recursive: true, force: true});
+        let boilerplates: Map<string, BoilerplateDefinition>;
         let projectName: string | null = null;
         let projectShortName: string | null = null;
         let boilerplate: BoilerplateDefinition | null = null;
         
-        // Check if the directory is empty
-        return new Promise(resolve => {
+        // Clone the repository
+        return new Promise<void>(resolve => {
+            console.log('Cloning the repository: ' + repository);
+            try {
+                git.clone(repository, checkoutTarget);
+            } catch (e) {
+                throw new UserError('Could not clone ' + repository + ' (see the git output above)');
+            }
+            console.log('Cloning done.');
+            resolve();
+        })
+            // Find boilerplates
+            .then(() => {
+                boilerplates = ProjectInitCommand.findBoilerplates(checkoutTarget);
+                if (boilerplates.size === 0) {
+                    throw new UserError('There are no boilerplates in ' + repository);
+                }
+            })
+            // Check if the directory is empty
+            .then(() => new Promise(resolve => {
             if (fs.readdirSync(target).length !== 0) {
                 if (cmd.opts().force) {
                     console.log('Flushing the contents of the target directory...');
@@ -83,7 +107,7 @@ export class ProjectInitCommand
             } else {
                 resolve(true);
             }
-        })
+        }))
             
             // Create an app directory and go there
             .then(execute => {
@@ -110,50 +134,8 @@ export class ProjectInitCommand
                                                      .toLowerCase();
                                              });
             })
-            // Clone the repository
-            .then(() => {
-                const repository = cmd.opts().repository || context.config.get('projectInit.boilerplateRepository');
-                console.log('Cloning the repository: ' + repository);
-                checkoutTarget = path.join(checkoutTarget, '.clone');
-                git.clone(repository, checkoutTarget);
-                console.log('Cloning done.');
-            })
-            // Find boilerplates
-            .then(() => {
-                // Find the possible locations
-                console.log('Searching for boilerplates...');
-                const boilerplates: Map<string, BoilerplateDefinition> = new Map();
-                try {
-                    const boilerplateFiles = globSync('**/lab.boilerplate.json', {absolute: true, cwd: checkoutTarget});
-                    forEach(boilerplateFiles, (boilerplateFile: string) => {
-                        const content = fs.readFileSync(boilerplateFile).toString('utf-8');
-                        const definition: BoilerplateDefinition = JSON.parse(content);
-                        if (!isPlainObject(definition)) {
-                            console.error('Invalid boiler plate at: ' + boilerplateFile);
-                            return;
-                        }
-                        if (!isString(definition.name) || isEmpty(definition.name)) {
-                            console.error('Invalid boiler plate at: ' + boilerplateFile + ', "name" is a required field!');
-                            return;
-                        }
-                        definition.path = path.dirname(boilerplateFile);
-                        boilerplates.set(boilerplateFile, definition);
-                    });
-                    
-                    // Skip if there are no boilerplates
-                    if (boilerplates.size === 0) {
-                        console.error('There are no boilerplates in the cloned repository!');
-                        return Promise.reject(false);
-                    }
-                    return boilerplates;
-                } catch (error) {
-                    console.error('Failed to find boilerplates:', error);
-                    throw error;
-                }
-                
-            })
             // Ask the user for the boilerplate to use
-            .then((boilerplates) => {
+            .then(() => {
                 if (cmd.opts().boilerplate) {
                     let found = false;
                     for (const bp of boilerplates.values()) {
@@ -231,10 +213,6 @@ export class ProjectInitCommand
                     });
                 }
             })
-            // Remove the checkout directory
-            .then(() => {
-                fs.rmSync(checkoutTarget, { recursive: true, force: true });
-            })
             // Create local git repository
             .then(() => {
                 git.initializeRepo(target);
@@ -246,12 +224,41 @@ export class ProjectInitCommand
                     boilerplate.name + '" boilerplate! You can now go there an start it with ' +
                     '"lab up" - Happy coding :D'));
             })
-            .catch((state: boolean) => {
+            .catch((state: unknown) => {
                 if (state === false) {
                     console.log('Ok, aborting the process!');
                     return Promise.resolve();
                 }
-                return Promise.reject();
+                return Promise.reject(state);
+            })
+            .then(removeCheckout, (err: unknown) => {
+                removeCheckout();
+                return Promise.reject(err);
             });
+    }
+    
+    /**
+     * Finds all boilerplates (lab.boilerplate.json files with a "name") in the cloned repository
+     */
+    protected static findBoilerplates(checkoutTarget: string): Map<string, BoilerplateDefinition>
+    {
+        console.log('Searching for boilerplates...');
+        const boilerplates: Map<string, BoilerplateDefinition> = new Map();
+        const boilerplateFiles = globSync('**/lab.boilerplate.json', {absolute: true, cwd: checkoutTarget});
+        forEach(boilerplateFiles, (boilerplateFile: string) => {
+            const content = fs.readFileSync(boilerplateFile).toString('utf-8');
+            const definition: BoilerplateDefinition = JSON.parse(content);
+            if (!isPlainObject(definition)) {
+                console.error('Invalid boiler plate at: ' + boilerplateFile);
+                return;
+            }
+            if (!isString(definition.name) || isEmpty(definition.name)) {
+                console.error('Invalid boiler plate at: ' + boilerplateFile + ', "name" is a required field!');
+                return;
+            }
+            definition.path = path.dirname(boilerplateFile);
+            boilerplates.set(boilerplateFile, definition);
+        });
+        return boilerplates;
     }
 }

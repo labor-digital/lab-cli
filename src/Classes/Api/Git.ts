@@ -112,8 +112,8 @@ export class Git
      */
     public clone(repositoryUrl: string, target: string): Git
     {
-        const command = 'git clone ' + repositoryUrl + ' "' + target + '"';
-        childProcess.execSync(command, {stdio: 'inherit'});
+        // No shell: the url may come from the command line (lab init --repository)
+        childProcess.execFileSync('git', ['clone', '--', repositoryUrl, target], {stdio: 'inherit'});
         return this;
     }
     

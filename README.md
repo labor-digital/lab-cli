@@ -193,6 +193,8 @@ To try the boilerplates of the new [Docker Base Images v3](https://github.com/la
 ```
 lab init --repository https://github.com/labor-digital/docker-base-images-v3.git --boilerplate "PHP"
 ```
+The v3 boilerplates are available once they are merged to the `master` branch of docker-base-images-v3 (`lab init` clones the default branch).
+The default repository stays v2 until the team has tested and approved v3.
 
 After you have provided an app name the script will clone the configured "boilerplateRepository"
 and search all boilerplates in it. By default the script uses our [Docker Base Image repository](https://github.com/labor-digital/docker-base-images-v2).

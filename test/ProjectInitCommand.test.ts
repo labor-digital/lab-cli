@@ -63,6 +63,7 @@ describe('ProjectInitCommand', () => {
         (Git as jest.Mock).mockImplementation(() => mockGitInstance);
 
         // Mock fs functions
+        (fs.mkdtempSync as jest.Mock).mockReturnValue('/tmp/lab-init-x');
         (fs.readdirSync as jest.Mock).mockReturnValue([]);
         (fs.mkdirSync as jest.Mock).mockImplementation(() => {});
         (fs.rmSync as jest.Mock).mockImplementation(() => {});
@@ -79,7 +80,7 @@ describe('ProjectInitCommand', () => {
         jest.spyOn(process, 'chdir').mockImplementation(() => {});
 
         // Mock glob
-        (globSync as jest.Mock).mockReturnValue(['/mock/cwd/.clone/lab.boilerplate.json']);
+        (globSync as jest.Mock).mockReturnValue(['/tmp/lab-init-x/lab.boilerplate.json']);
 
         // Mock ProjectNameInputWizard
         (ProjectNameInputWizard.run as jest.Mock).mockResolvedValue('mock-project-name');
@@ -88,7 +89,7 @@ describe('ProjectInitCommand', () => {
         ((inquirer.prompt as unknown) as jest.Mock).mockResolvedValue({
             boilerplate: {
                 name: 'Mock Boilerplate',
-                path: '/mock/cwd/.clone',
+                path: '/tmp/lab-init-x',
                 replaceProjectNameIn: ['test.txt']
             }
         });
@@ -111,12 +112,13 @@ describe('ProjectInitCommand', () => {
         expect(fs.mkdirSync).toHaveBeenCalledWith('/mock/cwd/app', { recursive: true });
         expect(process.chdir).toHaveBeenCalledWith('/mock/cwd/app');
         expect(ProjectNameInputWizard.run).toHaveBeenCalled();
-        expect(mockGitInstance.clone).toHaveBeenCalledWith('git@github.com:mock/repo.git', '/mock/cwd/.clone');
-        expect(globSync).toHaveBeenCalledWith('**/lab.boilerplate.json', { absolute: true, cwd: '/mock/cwd/.clone' });
+        expect(mockGitInstance.clone).toHaveBeenCalledWith('git@github.com:mock/repo.git', '/tmp/lab-init-x');
+        expect(globSync).toHaveBeenCalledWith('**/lab.boilerplate.json', { absolute: true, cwd: '/tmp/lab-init-x' });
         expect(fs.cpSync).toHaveBeenCalled();
         expect(fs.unlinkSync).toHaveBeenCalled();
         expect(Bugfixes.inquirerChildProcessReadLineFix).toHaveBeenCalled();
         expect(mockGitInstance.initializeRepo).toHaveBeenCalledWith('/mock/cwd/app');
+        expect(fs.rmSync).toHaveBeenCalledWith('/tmp/lab-init-x', { recursive: true, force: true });
     });
 
     it('should execute successfully with arguments (force and boilerplate)', async () => {
@@ -140,7 +142,7 @@ describe('ProjectInitCommand', () => {
         expect(fs.rmSync).toHaveBeenCalledWith('/mock/cwd', { recursive: true, force: true });
         expect(fs.mkdirSync).toHaveBeenCalledWith('/mock/cwd/app', { recursive: true });
         expect(ProjectNameInputWizard.run).toHaveBeenCalled();
-        expect(mockGitInstance.clone).toHaveBeenCalledWith('git@github.com:mock/repo.git', '/mock/cwd/.clone');
+        expect(mockGitInstance.clone).toHaveBeenCalledWith('git@github.com:mock/repo.git', '/tmp/lab-init-x');
         
         // Inquirer should not be called for boilerplate selection since it was provided
         expect(inquirer.prompt).not.toHaveBeenCalled();
@@ -154,6 +156,41 @@ describe('ProjectInitCommand', () => {
 
         await command.execute(mockCmd as Command, mockContext as AppContext);
 
-        expect(mockGitInstance.clone).toHaveBeenCalledWith('https://github.com/mock/other.git', '/mock/cwd/.clone');
+        expect(mockGitInstance.clone).toHaveBeenCalledWith('https://github.com/mock/other.git', '/tmp/lab-init-x');
+    });
+
+    it('should fail without touching the target directory when the clone fails', async () => {
+        mockCmd.opts.mockReturnValue({force: true, repository: 'https://example.invalid/nope.git'});
+        (fs.readdirSync as jest.Mock).mockReturnValue(['some-file.txt']);
+        mockGitInstance.clone.mockImplementation(() => { throw new Error('exit 128'); });
+
+        await expect(command.execute(mockCmd as Command, mockContext as AppContext))
+            .rejects.toThrow('Could not clone https://example.invalid/nope.git');
+
+        expect(fs.rmSync).not.toHaveBeenCalledWith('/mock/cwd', expect.anything());
+        expect(fs.mkdirSync).not.toHaveBeenCalled();
+        expect(fs.rmSync).toHaveBeenCalledWith('/tmp/lab-init-x', { recursive: true, force: true });
+    });
+
+    it('should fail without touching the target directory when the repository has no boilerplates', async () => {
+        mockCmd.opts.mockReturnValue({force: true});
+        (fs.readdirSync as jest.Mock).mockReturnValue(['some-file.txt']);
+        (globSync as jest.Mock).mockReturnValue([]);
+
+        await expect(command.execute(mockCmd as Command, mockContext as AppContext))
+            .rejects.toThrow('There are no boilerplates');
+
+        expect(fs.rmSync).not.toHaveBeenCalledWith('/mock/cwd', expect.anything());
+        expect(fs.rmSync).toHaveBeenCalledWith('/tmp/lab-init-x', { recursive: true, force: true });
+    });
+
+    it('should stop when git is not installed', async () => {
+        mockGitInstance.isInstalled.mockReturnValue(false);
+
+        await expect(command.execute(mockCmd as Command, mockContext as AppContext))
+            .rejects.toThrow('You have to have git installed');
+
+        expect(mockGitInstance.clone).not.toHaveBeenCalled();
+        expect(fs.mkdtempSync).not.toHaveBeenCalled();
     });
 });
