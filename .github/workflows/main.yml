@@ -27,7 +27,7 @@ jobs:
         run: npm run build
       -
         name: Create Changelog and bump release version
-        uses: u@master
+        uses: labor-digital/conventional-release-action@master
         with:
           github-token: ${{ secrets.github_token }}
       -
