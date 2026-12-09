@@ -3,6 +3,7 @@ import { AppContext } from '../src/Classes/Core/AppContext';
 import { Command } from 'commander';
 import { DockerApp } from '../src/Classes/Core/DockerApp/DockerApp';
 import { CommandStack } from '../src/Classes/Core/Command/CommandStack';
+import { ElevatedProcess } from '../src/Classes/Api/ElevatedProcess';
 
 jest.mock('../src/Classes/Core/DockerApp/DockerApp');
 
@@ -74,5 +75,28 @@ describe('InstallCaCommand', () => {
             // Some commands might throw if not fully mocked, ignore for basic test
         }
         expect(true).toBe(true);
+    });
+
+    it('resolves the CA with its exact file name and runs every linux step under one sudo', async () => {
+        const exec = jest.spyOn(ElevatedProcess.prototype, 'exec').mockImplementation(() => undefined);
+        mockContext.platform.choose = (o: any) => o.linux;
+
+        await command.execute('run', mockContext as AppContext, mockStack as CommandStack, []);
+
+        const cmd: string = exec.mock.calls[0][0];
+        expect(cmd).toMatch(/rootca\/LaborRootCA\.crt/);   // case-sensitive file systems
+        expect(cmd.startsWith("sh -c '")).toBe(true);       // ElevatedProcess only prefixes one "sudo"
+        expect(cmd).toContain('update-ca-certificates');   // Debian/Ubuntu
+        expect(cmd).toContain('update-ca-trust');          // Fedora/RHEL/Arch
+    });
+
+    it('keeps macOS and Windows as single elevated commands', async () => {
+        const exec = jest.spyOn(ElevatedProcess.prototype, 'exec').mockImplementation(() => undefined);
+        for (const os of ['darwin', 'windows']) {
+            mockContext.platform.choose = (o: any) => o[os];
+            await command.execute('run', mockContext as AppContext, mockStack as CommandStack, []);
+        }
+        expect(exec.mock.calls[0][0]).toMatch(/^security add-trusted-cert .*LaborRootCA\.crt"$/);
+        expect(exec.mock.calls[1][0]).toMatch(/^powershell .*Import-Certificate .*LaborRootCA\.crt/);
     });
 });
