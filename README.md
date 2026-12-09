@@ -331,9 +331,11 @@ And these directory variables are filled and **created on disk** if missing:
 After the `.env` file is filled, a `.env.template` is generated with all values **stripped out**.
 Commit `.env.template` to your repository and keep `.env` on the ignore list.
 
-To keep specific values in the template, list them in the `.env` as a comma-separated
-`LAB_CLI_KEEP=PROJECT_ENV,APP_SQL_DATABASE,...`. Those keys keep their value when the template is
-regenerated.
+To share specific values through the template, list them in the `.env.template` as a comma-separated
+`LAB_CLI_KEEP=PROJECT_ENV,APP_SQL_DATABASE,...` and set their values there. The template is the
+source of truth for those keys: their (non-empty) values are copied **from the template into your
+`.env`**, and local `.env` values are never written into an existing template. Only when no
+template exists yet is it created from the `.env`, including the `.env`'s `LAB_CLI_KEEP` values.
 
 ## Git worktrees (new in 4.0.0)
 
