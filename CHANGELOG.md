@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### 4.3.2 (2026-12-09)
+
+
+### Bug Fixes
+
+* installCa on all OSes/distros and LAB_CLI_KEEP direction (template → .env) ([#18](https://github.com/labor-digital/lab-cli/issues/18)) ([2090b34](https://github.com/labor-digital/lab-cli/commit/2090b34469ae021f0c42d46eed31f26c56d642a6))
+
 ### 4.3.1 (2026-07-17)
 
 
